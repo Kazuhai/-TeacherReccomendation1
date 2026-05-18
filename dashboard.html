@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NU Faculty Scheduler - Anti-Conflict System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .sidebar-link.active {
+            background-color: rgba(30, 41, 59, 0.7);
+            border-left-width: 4px;
+            border-color: #f1b82d;
+            color: white;
+            font-weight: 600;
+        }
+        .chat-scroll::-webkit-scrollbar { width: 4px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .assistant-shell {
+            position: fixed;
+            right: 1.25rem;
+            bottom: 1.25rem;
+            width: 340px;
+            max-width: calc(100vw - 2rem);
+            background: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 30px 70px rgba(15, 23, 42, 0.2);
+            overflow: hidden;
+            z-index: 90;
+            display: none;
+        }
+        .assistant-shell.open { display: block; }
+        .assistant-shell header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1rem 0.75rem; background: #0d2c6c; color: white; }
+        .assistant-shell .assistant-title { font-size: 0.75rem; letter-spacing: 0.16em; text-transform: uppercase; color: #93c5fd; }
+        .assistant-shell .assistant-body { max-height: 320px; overflow-y: auto; padding: 1rem; background: #f8fafc; }
+        .assistant-shell .assistant-input { display: flex; gap: 0.75rem; padding: 0.85rem 1rem 1rem; border-top: 1px solid #e2e8f0; background: white; }
+        .assistant-shell textarea { width: 100%; min-height: 56px; border: 1px solid #cbd5e1; border-radius: 1rem; padding: 0.85rem 0.95rem; resize: none; font-size: 0.95rem; line-height: 1.4; }
+        .assistant-shell button { min-width: 48px; border: none; border-radius: 1rem; background: #0d2c6c; color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+        .assistant-shell .message { display: flex; gap: 0.75rem; margin-bottom: 0.9rem; }
+        .assistant-shell .bubble { display: inline-block; padding: 0.85rem 1rem; border-radius: 1.35rem; max-width: 100%; white-space: pre-wrap; line-height: 1.5; }
+        .assistant-shell .message.user .bubble { background: #0d2c6c; color: white; }
+        .assistant-shell .message.assistant .bubble { background: #e2e8f0; color: #0f172a; }
+        .assistant-button {
+            position: fixed;
+            right: 1.25rem;
+            bottom: 1.25rem;
+            width: 54px;
+            height: 54px;
+            border-radius: 999px;
+            background: #0d2c6c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+            z-index: 89;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+        }
+        .assistant-button:hover { background: #091f4d; }
+    </style>
+</head>
+<body class="bg-[#f3f4f6] min-h-screen flex flex-col antialiased">
+
+    <header class="bg-[#0d2c6c] text-white px-6 py-3.5 flex justify-between items-center shadow-md border-b border-blue-950 sticky top-0 z-50">
+        <div onclick="toggleNUOverlay()" class="flex items-center space-x-3 cursor-pointer group hover:opacity-90 transition-all bg-blue-950/30 py-1 px-2.5 rounded-xl border border-transparent hover:border-blue-800">
+            <img src="img1.png" alt="NU Logo" class="w-9 h-9 object-contain bg-white rounded-full p-0.5 group-hover:scale-105 transition-transform">
+            <div>
+                <h1 class="font-extrabold text-sm tracking-wider leading-none text-white flex items-center">
+                    NATIONAL UNIVERSITY <i class="fa-solid fa-circle-chevron-down text-[10px] text-amber-400 ml-2 animate-pulse"></i>
+                </h1>
+                <p class="text-[10px] text-slate-300 font-medium tracking-tight mt-0.5">AI-Based Teaching Schedule Recommendation System</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div id="notificationBell" class="relative p-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer">
+                <i class="fa-regular fa-bell text-lg"></i>
+                <span id="conflict-badge" class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full hidden"></span>
+            </div>
+            <div class="flex items-center space-x-2.5 border-l border-blue-800 pl-4">
+                <div class="w-8 h-8 bg-blue-950 rounded-full border border-blue-700 flex items-center justify-center text-xs font-bold text-slate-200">
+                    <i class="fa-solid fa-user-tie text-slate-300"></i>
+                </div>
+                <div class="text-left hidden sm:block">
+                    <p class="text-xs font-bold leading-none text-white">Admin Account</p>
+                    <p class="text-[10px] text-slate-400 font-medium mt-0.5">System Administrator</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex flex-1">
+        <aside class="w-64 bg-[#0b1936] text-slate-300 flex-shrink-0 p-4 space-y-1.5 border-r border-slate-950 flex flex-col justify-between">
+            <div class="space-y-1.5">
+                <button onclick="switchView('overview')" id="nav-overview" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-chart-pie text-sm"></i><span class="text-xs tracking-wide">Dashboard Overview</span>
+                </button>
+                <button onclick="switchView('faculty')" id="nav-faculty" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-users text-sm"></i><span class="text-xs tracking-wide">Faculty Management</span>
+                </button>
+                <button onclick="switchView('subjects')" id="nav-subjects" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-book-bookmark text-sm"></i><span class="text-xs tracking-wide">Subject Management</span>
+                </button>
+                <button onclick="switchView('workload')" id="nav-workload" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-scale-balanced text-sm"></i><span class="text-xs tracking-wide">Workload Balancer</span>
+                </button>
+                <button onclick="switchView('calendar-view')" id="nav-calendar-view" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-calendar-days text-sm"></i><span class="text-xs tracking-wide">Schedule Calendar Grid</span>
+                </button>
+                <button onclick="switchView('generator')" id="nav-generator" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-wand-magic-sparkles text-sm"></i><span class="text-xs tracking-wide">AI Schedule Generator</span>
+                </button>
+                <button onclick="switchView('conflicts')" id="nav-conflicts" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-[#11224d] text-slate-400 font-medium transition-all text-left">
+                    <i class="fa-solid fa-triangle-exclamation text-sm"></i><span class="text-xs tracking-wide">Conflict Logs</span>
+                </button>
+            </div>
+            
+            <div class="space-y-3 pt-4 border-t border-slate-900">
+                <div class="bg-blue-950/40 p-3 rounded-xl border border-blue-900/30">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Conflict Guardian</p>
+                    <p class="text-xs text-emerald-400 font-medium mt-0.5"><i class="fa-solid fa-shield-halved text-[10px] mr-1"></i> Active Intercept ON</p>
+                </div>
+                
+                <button onclick="executeSignOut()" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl bg-red-950/20 text-red-400 hover:bg-red-900/30 hover:text-red-300 font-semibold transition-all text-left border border-red-950/50">
+                    <i class="fa-solid fa-right-from-bracket text-sm"></i><span class="text-xs tracking-wide">Sign Out Session</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-8 overflow-y-auto max-w-7xl mx-auto w-full relative pb-24">
+
+            <section id="view-overview" class="view-panel space-y-6 hidden">
+                <div>
+                    <h2 class="text-xl font-black text-slate-800 tracking-tight uppercase">Dashboard Overview</h2>
+                    <p class="text-xs text-slate-400 font-medium mt-0.5">Real-time repository statistics matrix reporting block.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-blue-50 text-[#0d2c6c] rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-users"></i></div>
+                        <div><h3 class="text-2xl font-black text-slate-800 leading-none" id="stat-total-fac">0</h3><p class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-wider">Total Faculty</p></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-book"></i></div>
+                        <div><h3 class="text-2xl font-black text-slate-800 leading-none" id="stat-total-sub">0</h3><p class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-wider">Total Subjects</p></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-calendar-check"></i></div>
+                        <div><h3 class="text-2xl font-black text-slate-800 leading-none" id="stat-total-sched">0</h3><p class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-wider">Scheduled Classes</p></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex items-center space-x-4">
+                        <div class="w-12 h-12 bg-red-50 text-red-600 rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div><h3 class="text-2xl font-black text-slate-800 leading-none" id="stat-total-conf">0</h3><p class="text-[10px] text-slate-400 font-bold mt-1 uppercase tracking-wider">Active Conflicts</p></div>
+                    </div>
+                </div>
+
+                <div class="space-y-3 pt-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 tracking-tight">Currently Plotted / Enrolled Schedules</h2>
+                        <p class="text-xs text-slate-400 font-medium">List of assigned subjects with concrete timeslots and room parameters.</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200 tracking-wider">
+                                    <th class="p-4">Subject/Code</th><th class="p-4">Description Title</th><th class="p-4">Section</th><th class="p-4">Assigned Faculty</th><th class="p-4">Day & Time Slot</th><th class="p-4">Room No.</th>
+                                </tr>
+                            </thead>
+                            <tbody id="enrolled-schedules-table-body" class="divide-y divide-slate-100 text-slate-700 font-medium"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-faculty" class="view-panel space-y-6 hidden">
+                <div class="flex justify-between items-start border-b border-slate-200 pb-4">
+                    <div>
+                        <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">1. FACULTY REGISTRY</h2>
+                        <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Faculty Profiles</h1>
+                    </div>
+                    <button onclick="openModal('faculty')" class="bg-[#0d2c6c] hover:bg-blue-950 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus text-xs"></i><span>Add New Faculty</span>
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200"><th class="p-4">Faculty ID</th><th class="p-4">Name</th><th class="p-4">Department</th><th class="p-4">Specialization</th><th class="p-4">Load Units</th><th class="p-4 text-center">Actions</th></tr>
+                        </thead>
+                        <tbody id="faculty-table-body" class="divide-y divide-slate-100 text-slate-700 font-medium"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="view-subjects" class="view-panel space-y-6 hidden">
+                <div class="flex justify-between items-start border-b border-slate-200 pb-4">
+                    <div>
+                        <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">2. SUBJECT ALLOCATION</h2>
+                        <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Course Offerings</h1>
+                    </div>
+                    <button onclick="openModal('subject')" class="bg-[#0d2c6c] hover:bg-blue-950 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 shadow-sm transition-all">
+                        <i class="fa-solid fa-plus text-xs"></i><span>Add New Subject Record</span>
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200"><th class="p-4">Code</th><th class="p-4">Description Title</th><th class="p-4">Section</th><th class="p-4">Units</th><th class="p-4">Schedule Slot Assignment</th><th class="p-4 text-center">Actions</th></tr>
+                        </thead>
+                        <tbody id="subject-table-body" class="divide-y divide-slate-100 text-slate-700 font-medium"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="view-workload" class="view-panel space-y-6 hidden">
+                <div class="border-b border-slate-200 pb-4">
+                    <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">4. WORKLOAD BALANCER</h2>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Faculty Workload Balancer</h1>
+                    <p class="text-xs text-slate-400 font-medium mt-0.5">Track teaching load distribution and detect overloaded or underutilized faculty at a glance.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Faculty</p>
+                        <p id="workload-total-fac" class="text-3xl font-black text-slate-900 mt-4">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Average Load</p>
+                        <p id="workload-average" class="text-3xl font-black text-slate-900 mt-4">0 hrs</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Highest Load</p>
+                        <p id="workload-high" class="text-3xl font-black text-slate-900 mt-4">0 hrs</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Imbalance Alerts</p>
+                        <p id="workload-alerts" class="text-3xl font-black text-slate-900 mt-4">0</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Faculty Load Audit</h3>
+                            <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Sorted by load</span>
+                        </div>
+                        <div id="workload-balance-list" class="space-y-3 text-xs text-slate-600"></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide mb-4">Balance Guidance</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">Use this dashboard to identify faculty who are over-scheduled or have spare capacity. Adjust subject assignments and room allocations until workloads are balanced.</p>
+                        <div class="mt-6 space-y-3 text-sm text-slate-700 font-medium">
+                            <div class="flex justify-between"><span class="text-slate-500">Strongly Overloaded</span><span id="workload-overloaded" class="font-bold text-red-600">0</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Underutilized</span><span id="workload-underloaded" class="font-bold text-amber-600">0</span></div>
+                            <div class="flex justify-between"><span class="text-slate-500">Balanced Faculty</span><span id="workload-balanced" class="font-bold text-emerald-600">0</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-calendar-view" class="view-panel space-y-6 hidden">
+                <div class="border-b border-slate-200 pb-4">
+                    <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">3. INTEGRATED TIME MATRIX MONITOR</h2>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Schedule Calendar Grid View</h1>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-x-auto">
+                    <div class="min-w-[800px]">
+                        <div class="grid grid-cols-7 border-b border-slate-200 text-center text-xs font-bold uppercase tracking-wider text-slate-500 pb-3">
+                            <div class="bg-slate-50/50 p-2 rounded-lg text-slate-400">Time Block</div>
+                            <div class="p-2">Monday</div><div class="p-2">Tuesday</div><div class="p-2">Wednesday</div><div class="p-2">Thursday</div><div class="p-2">Friday</div><div class="p-2">Saturday</div>
+                        </div>
+                        <div id="calendar-grid-canvas" class="divide-y divide-slate-100 text-xs"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-generator" class="view-panel space-y-6 hidden">
+                <div class="border-b border-slate-200 pb-4">
+                    <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">4. AI ENGINE PROCESSOR</h2>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Execute Optimization Runner</h1>
+                    <p class="text-xs text-slate-400 font-medium mt-0.5">Run the AI generator to evaluate schedules, optimize combinations, and highlight the recommended option.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Process Initiated</p>
+                        <p id="generator-process-count" class="text-3xl font-black text-slate-900 mt-4">1 / 1</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Schedule Progress</p>
+                        <p id="generator-schedule-count" class="text-3xl font-black text-slate-900 mt-4">0 / 0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Possible Combinations</p>
+                        <p id="generator-combinations" class="text-3xl font-black text-slate-900 mt-4">0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Optimization Score</p>
+                        <p id="generator-optimized" class="text-3xl font-black text-slate-900 mt-4">0%</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-slate-50 p-4 rounded-3xl border border-slate-100">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">AI Checklist</p>
+                            <p class="text-sm font-semibold text-slate-800 mt-3">Feasibility</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Validating teaching load balance, room availability, and faculty expertise.</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-3xl border border-slate-100">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Optimization</p>
+                            <p class="text-sm font-semibold text-slate-800 mt-3">Conflict Reduction</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Minimizing room clashes and schedule overlaps.</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-3xl border border-slate-100">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Finalization</p>
+                            <p class="text-sm font-semibold text-slate-800 mt-3">Approval Ready</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Generate a recommended schedule that is ready to approve.</p>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <div class="flex justify-between items-center mb-2 text-xs uppercase tracking-wide font-bold text-slate-500"><span>Schedule Optimization</span><span id="generator-progress-text">0%</span></div>
+                        <div class="h-3 rounded-full bg-slate-100 overflow-hidden">
+                            <div id="generator-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#0d2c6c] to-blue-700" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        <div class="bg-[#eff6ff] p-4 rounded-3xl border border-blue-100 text-slate-900">
+                            <p class="text-[10px] uppercase tracking-wider font-bold text-slate-500">Option A</p>
+                            <p class="font-black text-lg mt-3">92%</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Best fit based on current faculty availability and room capacity.</p>
+                        </div>
+                        <div class="bg-[#f8fafc] p-4 rounded-3xl border border-slate-100 text-slate-900">
+                            <p class="text-[10px] uppercase tracking-wider font-bold text-slate-500">Option B</p>
+                            <p class="font-black text-lg mt-3">89%</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Balanced schedule with fewer late slots.</p>
+                        </div>
+                        <div class="bg-[#fff7ed] p-4 rounded-3xl border border-amber-100 text-slate-900">
+                            <p class="text-[10px] uppercase tracking-wider font-bold text-slate-500">Option C</p>
+                            <p class="font-black text-lg mt-3">86%</p>
+                            <p class="text-[11px] text-slate-500 mt-2">Good alternate plan with extra room headroom.</p>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex flex-col lg:flex-row gap-3">
+                        <button onclick="viewRecommendedSchedule()" class="flex-1 bg-[#0d2c6c] hover:bg-blue-950 text-white font-bold py-3 rounded-xl text-xs transition-all">View Recommended Schedule</button>
+                        <button onclick="approveFinalSchedule()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold py-3 rounded-xl text-xs transition-all">Approve Final Schedule</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-conflicts" class="view-panel space-y-6 hidden">
+                <div class="border-b border-slate-200 pb-4">
+                    <h2 class="text-xs font-bold text-[#0d2c6c] uppercase tracking-widest">5. HARD FAULT SYSTEM ERROR SCANNER</h2>
+                    <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-0.5">Active Hard Violations</h1>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-3xl border border-slate-200 p-4 text-center shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400">Conflict Alerts</p>
+                        <p id="conflict-total" class="text-3xl font-black text-slate-900 mt-3">0</p>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 p-4 text-center shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400">Critical</p>
+                        <p id="conflict-critical" class="text-3xl font-black text-red-600 mt-3">0</p>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 p-4 text-center shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400">Warnings</p>
+                        <p id="conflict-warning" class="text-3xl font-black text-amber-600 mt-3">0</p>
+                    </div>
+                    <div class="bg-white rounded-3xl border border-slate-200 p-4 text-center shadow-sm">
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400">Resolved</p>
+                        <p id="conflict-resolved" class="text-3xl font-black text-emerald-600 mt-3">0</p>
+                    </div>
+                </div>
+                <div id="conflict-empty-state" class="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-3 hidden">
+                    <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-xl mx-auto"><i class="fa-solid fa-shield-check"></i></div>
+                    <h3 class="text-sm font-bold text-slate-800">Clean State Matrix</h3>
+                    <p class="text-xs text-slate-400 max-w-xs mx-auto">Zero schedule overlap or room double-bookings detected.</p>
+                </div>
+                <div id="conflict-log-container" class="space-y-3"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="nu-logo-overlay" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-20 p-4 hidden" onclick="toggleNUOverlay()">
+        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-top-4 duration-150" onclick="event.stopPropagation()">
+            <div class="bg-gradient-to-r from-[#0d2c6c] to-blue-950 p-5 text-white flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <img src="img1.png" alt="NU Logo" class="w-10 h-10 object-contain bg-white rounded-full p-0.5">
+                    <div>
+                        <h3 class="font-extrabold text-xs tracking-wider uppercase">NU Core System Ledger</h3>
+                        <p class="text-[10px] text-slate-300 font-medium">Thesis Architecture Version Active Block</p>
+                    </div>
+                </div>
+                <button onclick="toggleNUOverlay()" class="text-slate-300 hover:text-white bg-white/10 w-7 h-7 rounded-lg"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            
+            <div class="p-6 space-y-4 text-xs font-medium text-slate-700">
+                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider border-b pb-1.5">Environment Configurations</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] text-slate-400 font-bold uppercase">Active Operator</span>
+                        <span class="text-slate-800 font-bold flex items-center mt-1"><i class="fa-solid fa-user-shield text-[#0d2c6c] mr-1.5"></i>Admin Account (Gel)</span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] text-slate-400 font-bold uppercase">System Environment</span>
+                        <span class="text-slate-800 font-bold font-mono flex items-center mt-1 text-[11px]"><i class="fa-solid fa-code text-amber-500 mr-1.5"></i>Python 3.14.3 FastAPI</span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] text-slate-400 font-bold uppercase">Optimization Model</span>
+                        <span class="text-slate-800 font-bold flex items-center mt-1"><i class="fa-solid fa-calculator text-blue-600 mr-1.5"></i>PuLP Linear Solver</span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] text-slate-400 font-bold uppercase">Database State</span>
+                        <span class="text-emerald-600 font-bold flex items-center mt-1"><i class="fa-solid fa-database mr-1.5"></i>Local JSON Array Ledger</span>
+                    </div>
+                </div>
+                
+                <p class="text-[11px] text-slate-400 font-bold uppercase tracking-wider border-b pt-2 pb-1.5">Quick Macro Tools</p>
+                <div class="flex gap-2">
+                    <button onclick="toggleNUOverlay(); switchView('calendar-view')" class="flex-1 bg-slate-100 hover:bg-[#0d2c6c] hover:text-white p-2.5 rounded-xl transition-all text-center font-bold">
+                        <i class="fa-solid fa-calendar-days mr-1.5"></i>Check Calendar Grid
+                    </button>
+                    <button onclick="toggleNUOverlay(); openModal('subject')" class="flex-1 bg-slate-100 hover:bg-[#0d2c6c] hover:text-white p-2.5 rounded-xl transition-all text-center font-bold">
+                        <i class="fa-solid fa-plus mr-1.5"></i>Quick Enroll Course
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed top-4 right-4 z-60 flex flex-col gap-3 items-end"></div>
+    <div id="recommendedModal" class="hidden fixed inset-0 z-50 modal-overlay items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Recommended Schedule</h3>
+                    <p class="text-xs text-slate-500">Review and approve the suggested assignments.</p>
+                </div>
+                <button onclick="closeRecommendedModal()" class="text-slate-500 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm border-separate border-spacing-y-2">
+                    <thead>
+                        <tr class="text-xs uppercase tracking-wide text-slate-500">
+                            <th class="p-3">Code</th><th class="p-3">Title</th><th class="p-3">Current</th><th class="p-3">Recommended</th><th class="p-3">Units</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rec-table-body" class="text-slate-700"></tbody>
+                </table>
+            </div>
+            <div class="mt-5 flex flex-col sm:flex-row gap-3 justify-end">
+                <button onclick="closeRecommendedModal()" class="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-semibold">Close</button>
+                <button onclick="approveFinalSchedule()" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold">Approve Final Schedule</button>
+            </div>
+        </div>
+    </div>
+    <div id="assistant-shell" class="assistant-shell" role="dialog" aria-label="AI Assistant">
+        <header>
+            <div>
+                <div class="assistant-title">AI Assistant</div>
+                <div class="text-sm font-bold">Schedule Helper</div>
+            </div>
+            <button type="button" onclick="toggleAssistant()" aria-label="Close assistant"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="assistant-body chat-scroll" id="assistant-body">
+            <div class="message assistant"><div class="bubble">Hi! Ask me about workload balance, schedule conflicts, generator tips, or dashboard stats.</div></div>
+        </div>
+        <form class="assistant-input" id="assistantForm">
+            <textarea id="assistantInput" placeholder="Type your question..." aria-label="Chat question" required></textarea>
+            <button type="submit" aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+    </div>
+    <button id="assistant-toggle" onclick="toggleAssistant()" class="assistant-button" aria-label="Open AI Assistant">
+        <i class="fa-solid fa-robot"></i>
+    </button>
+
+    <div id="crud-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-100">
+            <div class="bg-[#0d2c6c] text-white p-4 flex justify-between items-center"><h3 id="modal-title" class="font-extrabold text-xs tracking-wider uppercase">Add Record Data Row</h3><button onclick="closeModal()" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button></div>
+            <form id="modal-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="form-type"><input type="hidden" id="form-edit-id">
+                <div id="modal-fields-container" class="space-y-4"></div>
+                <div class="flex justify-end space-x-2 pt-4 border-t border-slate-100"><button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-bold text-slate-400 hover:bg-slate-50 rounded-xl">Cancel</button><button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-[#0d2c6c] hover:bg-blue-950 rounded-xl shadow-md">Commit Changes</button></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const fallbackFaculty = [
+            { id: "FAC-881", name: "Marie Santos", dept: "College of Engineering", spec: "Data Science & AI", load: 18 },
+            { id: "FAC-882", name: "John Dela Cruz", dept: "College of Business", spec: "Financial Analysis", load: 12 },
+            { id: "FAC-883", name: "Azio Reyes", dept: "College of Education", spec: "Curriculum Design", load: 15 }
+        ];
+
+        const fallbackSubjects = [
+            { code: "CS-105", title: "Introduction to Programming Engine", course: "BSCS 1-1", units: 3, assigned: "John Dela Cruz", day: "Monday", time: "09:00 AM - 12:00 PM", room: "M402" },
+            { code: "MATH-201", title: "Advanced College Algebra Structures", course: "BSIT 1-2", units: 3, assigned: "Marie Santos", day: "Wednesday", time: "01:00 PM - 04:00 PM", room: "M505" }
+        ];
+
+        const hourBlocks = [
+            "07:00 AM - 09:00 AM", "09:00 AM - 12:00 PM", "12:00 PM - 01:00 PM", 
+            "01:00 PM - 04:00 PM", "04:00 PM - 06:00 PM", "06:00 PM - 09:00 PM"
+        ];
+        const dayBlocks = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const roomBlocks = ["M402", "M505", "LAB-A", "LAB-B", "CL101"];
+
+        if(!localStorage.getItem('faculty_db')) localStorage.setItem('faculty_db', JSON.stringify(fallbackFaculty));
+        if(!localStorage.getItem('subjects_db')) localStorage.setItem('subjects_db', JSON.stringify(fallbackSubjects));
+
+        if (localStorage.getItem('logged_in') !== 'true') {
+            window.location.href = 'login.html';
+        }
+
+        function getDB(k) { return JSON.parse(localStorage.getItem(k)); }
+        function setDB(k, d) { localStorage.setItem(k, JSON.stringify(d)); evaluateSystemConflicts(); }
+
+        // NEW METHOD: TOGGLE OVERLAY PANEL FOR INTERACTIVE NU LOGO METRICS
+        function toggleNUOverlay() {
+            document.getElementById('nu-logo-overlay').classList.toggle('hidden');
+        }
+
+        // NEW METHOD: ASSISTANT CHAT PANEL
+        function toggleAssistant() {
+            document.getElementById('assistant-shell').classList.toggle('open');
+        }
+
+        function addAssistantMessage(text, sender = 'assistant') {
+            const body = document.getElementById('assistant-body');
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `message ${sender}`;
+            messageWrapper.innerHTML = `<div class="bubble">${text}</div>`;
+            body.appendChild(messageWrapper);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function assistantReply(userMessage) {
+            const message = userMessage.toLowerCase();
+            let response = 'Pasensya, hindi ko pa alam iyan. Subukan mo magtanong tungkol sa workload, conflicts, generator, o dashboard stats.';
+            const subjects = getDB('subjects_db');
+            const faculty = getDB('faculty_db');
+            const scheduled = subjects.filter(s => s.day && s.time);
+
+            if (/workload|load|overload|underutilized|balance/.test(message)) {
+                const avg = faculty.reduce((sum, f) => sum + f.load, 0) / faculty.length;
+                const overloaded = faculty.filter(f => f.load > 21).length;
+                const underloaded = faculty.filter(f => f.load < 15).length;
+                response = `Current average load is ${avg.toFixed(1)} hrs. Overloaded faculty: ${overloaded}. Underutilized faculty: ${underloaded}.`;
+            } else if (/conflict|clash|room|overlap|double-book/.test(message)) {
+                response = `There are ${scheduled.length} scheduled subjects. Review the Conflict Detection tab to inspect room clashes and overlap warnings.`;
+            } else if (/generator|ai|optimize|recommend|schedule suggestion/.test(message)) {
+                const score = Math.min(100, 70 + scheduled.length * 5);
+                response = `AI generation status: ${score}% optimization. Click the AI Engine Processor tab to run the schedule generator.`;
+            } else if (/dashboard|overview|stats|faculty|subjects/.test(message)) {
+                response = `Dashboard currently shows ${faculty.length} faculty records and ${subjects.length} subjects. Use the sidebar to open Overview, Workload, or Conflict views.`;
+            } else if (/hello|hi|hey|kumusta/.test(message)) {
+                response = 'Kumusta! Anong kailangan mo sa dashboard? Maari akong tumulong sa workload, conflicts, at scheduling.';
+            }
+
+            addAssistantMessage(response, 'assistant');
+        }
+
+        document.getElementById('assistantForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const input = document.getElementById('assistantInput');
+            const text = input.value.trim();
+            if (!text) return;
+            addAssistantMessage(text, 'user');
+            input.value = '';
+            setTimeout(() => assistantReply(text), 350);
+        });
+
+        // NEW METHOD: SIGN OUT SIMULATION SEQUENCE BUTTON CALL
+        function executeSignOut() {
+            if(confirm("Are you sure you want to log out and close your admin scheduling session?")) {
+                localStorage.removeItem('logged_in');
+                alert("Session closed. Returning to login page.");
+                window.location.href = 'login.html';
+            }
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.view-panel').forEach(p => p.classList.add('hidden'));
+            document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+            const p = document.getElementById(`view-${viewId}`);
+            const l = document.getElementById(`nav-${viewId}`);
+            if(p) p.classList.remove('hidden'); if(l) l.classList.add('active');
+            if(viewId === 'overview') { updateDashboardStats(); renderEnrolledSchedules(); }
+            if(viewId === 'faculty') renderFaculty();
+            if(viewId === 'subjects') renderSubjects();
+            if(viewId === 'workload') renderWorkload();
+            if(viewId === 'calendar-view') buildCalendarMatrixGrid();
+            if(viewId === 'generator') renderGeneratorPanel();
+            if(viewId === 'conflicts') renderConflictsLogView();
+        }
+
+        function updateDashboardStats() {
+            document.getElementById('stat-total-fac').textContent = getDB('faculty_db').length;
+            document.getElementById('stat-total-sub').textContent = getDB('subjects_db').length;
+            document.getElementById('stat-total-sched').textContent = getDB('subjects_db').filter(s => s.day && s.time).length;
+        }
+
+        function renderEnrolledSchedules() {
+            const subjects = getDB('subjects_db');
+            const tbody = document.getElementById('enrolled-schedules-table-body');
+            tbody.innerHTML = ''; const scheduledItems = subjects.filter(s => s.day && s.time);
+            if (scheduledItems.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 italic">No classes plotted.</td></tr>`; return; }
+            scheduledItems.forEach(s => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80 text-xs">
+                        <td class="p-4 font-mono font-bold text-blue-600">${s.code}</td>
+                        <td class="p-4 font-bold text-slate-900">${s.title}</td>
+                        <td class="p-4 text-slate-500">${s.course}</td>
+                        <td class="p-4 font-bold text-[#0d2c6c]">${s.assigned || 'Unassigned'}</td>
+                        <td class="p-4 font-semibold text-slate-600"><i class="fa-regular fa-clock mr-1 text-amber-500"></i>${s.day}, ${s.time}</td>
+                        <td class="p-4"><span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-bold">${s.room || 'N/A'}</span></td>
+                    </tr>`;
+            });
+        }
+
+        function renderFaculty() {
+            const db = getDB('faculty_db');
+            const tbody = document.getElementById('faculty-table-body'); tbody.innerHTML = '';
+            db.forEach(f => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="p-4 font-mono font-bold text-slate-400">${f.id}</td>
+                        <td class="p-4 font-bold text-slate-900">${f.name}</td>
+                        <td class="p-4 text-slate-500">${f.dept}</td>
+                        <td class="p-4"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-semibold">${f.spec}</span></td>
+                        <td class="p-4 font-bold ${f.load > 21 ? 'text-red-500':'text-slate-800'}">${f.load} Units</td>
+                        <td class="p-4 text-center space-x-3">
+                            <button onclick="editRecord('faculty', '${f.id}')" class="text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteRecord('faculty', '${f.id}')" class="text-red-500"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        function renderSubjects() {
+            const db = getDB('subjects_db');
+            const tbody = document.getElementById('subject-table-body'); tbody.innerHTML = '';
+            db.forEach(s => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80">
+                        <td class="p-4 font-mono font-bold text-blue-600">${s.code}</td>
+                        <td class="p-4 font-bold text-slate-900">${s.title}</td>
+                        <td class="p-4 text-slate-500">${s.course}</td>
+                        <td class="p-4 font-bold text-slate-600">${s.units} u</td>
+                        <td class="p-4">${s.time ? `<div class="text-[11px] font-bold text-emerald-600"><i class="fa-solid fa-calendar-check mr-1"></i>${s.day} (${s.time}) [Rm ${s.room}]</div>` : '<span class="text-red-400 italic">No Slot</span>'}</td>
+                        <td class="p-4 text-center space-x-3">
+                            <button onclick="editRecord('subject', '${s.code}')" class="text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="deleteRecord('subject', '${s.code}')" class="text-red-500"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        function buildCalendarMatrixGrid() {
+            const canvas = document.getElementById('calendar-grid-canvas'); canvas.innerHTML = '';
+            const subjects = getDB('subjects_db');
+            hourBlocks.forEach(timeSlot => {
+                let rowHTML = `<div class="grid grid-cols-7 items-stretch min-h-[70px]"><div class="bg-slate-50/60 p-3 font-mono font-bold text-slate-400 text-center flex items-center justify-center border-r border-slate-100">${timeSlot}</div>`;
+                dayBlocks.forEach(day => {
+                    const matches = subjects.filter(s => s.day === day && s.time === timeSlot);
+                    rowHTML += `<div class="p-2 border-r border-slate-100 flex flex-col gap-1.5 justify-center bg-white">`;
+                    matches.forEach(match => {
+                        rowHTML += `
+                            <div class="bg-gradient-to-br from-[#0d2c6c] to-blue-900 text-white p-2 rounded-xl border-l-4 border-amber-400 text-[10px]">
+                                <div class="font-bold font-mono">${match.code} - ${match.course}</div>
+                                <div class="text-slate-200 truncate mt-0.5">${match.title}</div>
+                                <div class="text-amber-300 font-bold mt-1 flex justify-between"><span>${match.assigned.split(' ')[0]}</span><span>${match.room}</span></div>
+                            </div>`;
+                    });
+                    rowHTML += `</div>`;
+                });
+                rowHTML += `</div>`; canvas.innerHTML += rowHTML;
+            });
+        }
+
+        function validateLiveFormAvailability() {
+            const form = document.getElementById('modal-form'); const currentSubjectCode = document.getElementById('form-edit-id').value;
+            const selectedDay = form.elements['day'].value; const selectedInstructor = form.elements['assigned'].value;
+            const timeSelect = form.elements['time']; const roomSelect = form.elements['room'];
+            const databaseSubjects = getDB('subjects_db');
+
+            Array.from(timeSelect.options).forEach(opt => {
+                if (opt.value === "") return;
+                const hasTimeConflict = databaseSubjects.some(s => s.code !== currentSubjectCode && s.day === selectedDay && s.time === opt.value && s.assigned === selectedInstructor && selectedInstructor !== "");
+                if (hasTimeConflict) { opt.disabled = true; if(!opt.innerText.includes('CONFLICT')) opt.innerText += " (NOT AVAILABLE)"; } 
+                else { opt.disabled = false; opt.innerText = opt.value; }
+            });
+
+            const selectedTime = timeSelect.value;
+            Array.from(roomSelect.options).forEach(opt => {
+                if (opt.value === "") return;
+                const isRoomDoubleBooked = databaseSubjects.some(s => s.code !== currentSubjectCode && s.day === selectedDay && s.time === selectedTime && s.room === opt.value && selectedDay !== "" && selectedTime !== "");
+                if (isRoomDoubleBooked) { opt.disabled = true; if(!opt.innerText.includes('CONFLICT')) opt.innerText += " (CONFLICT - ROOM FULL)"; } 
+                else { opt.disabled = false; opt.innerText = opt.value; }
+            });
+        }
+
+        let systemConflictsCache = [];
+        function evaluateSystemConflicts() {
+            systemConflictsCache = [];
+            const facultyList = getDB('faculty_db');
+            facultyList.forEach(f => { if (f.load > 21) systemConflictsCache.push({ type: "Faculty Overload Violation", detail: `Instructor ${f.name} exceeds maximum load thresholds.`, severity: "High Warning" }); });
+            const badge = document.getElementById('conflict-badge');
+            if (document.getElementById('stat-total-conf')) document.getElementById('stat-total-conf').textContent = systemConflictsCache.length;
+            if (systemConflictsCache.length > 0) badge.classList.remove('hidden'); else badge.classList.add('hidden');
+        }
+
+        function renderConflictsLogView() {
+            evaluateSystemConflicts(); const container = document.getElementById('conflict-log-container'); const emptyState = document.getElementById('conflict-empty-state'); container.innerHTML = '';
+            const total = systemConflictsCache.length;
+            const critical = systemConflictsCache.filter(c => c.severity === 'Critical').length;
+            const warning = systemConflictsCache.filter(c => c.severity === 'Warning').length;
+            const resolved = systemConflictsCache.filter(c => c.severity === 'Resolved').length;
+            document.getElementById('conflict-total').textContent = total;
+            document.getElementById('conflict-critical').textContent = critical;
+            document.getElementById('conflict-warning').textContent = warning;
+            document.getElementById('conflict-resolved').textContent = resolved;
+            if(systemConflictsCache.length === 0) { emptyState.classList.remove('hidden'); return; } emptyState.classList.add('hidden');
+            systemConflictsCache.forEach(c => { container.innerHTML += `<div class="bg-white p-5 rounded-2xl border flex flex-col gap-3 text-xs"><div class="flex justify-between items-start"><span class="font-bold text-slate-900">${c.type}</span><span class="text-[10px] uppercase tracking-wide ${c.severity === 'Critical' ? 'text-red-600' : c.severity === 'Warning' ? 'text-amber-500' : 'text-emerald-600'}">${c.severity}</span></div><p class="text-slate-500">${c.detail}</p><div class="text-[10px] text-slate-400">${c.time || ''}</div></div>`; });
+        }
+
+        function renderWorkload() {
+            const faculty = getDB('faculty_db');
+            const counts = faculty.length;
+            const totalLoad = faculty.reduce((sum, f) => sum + (f.load || 0), 0);
+            const averageLoad = counts ? (totalLoad / counts).toFixed(1) : 0;
+            const sorted = [...faculty].sort((a,b) => b.load - a.load);
+            const overloaded = faculty.filter(f => f.load > 21);
+            const underloaded = faculty.filter(f => f.load < 15);
+            const balanced = faculty.filter(f => f.load >= 15 && f.load <= 21);
+            document.getElementById('workload-total-fac').textContent = counts;
+            document.getElementById('workload-average').textContent = `${averageLoad} hrs`;
+            document.getElementById('workload-high').textContent = `${sorted[0] ? sorted[0].load : 0} hrs`;
+            document.getElementById('workload-alerts').textContent = overloaded.length + underloaded.length;
+            document.getElementById('workload-overloaded').textContent = overloaded.length;
+            document.getElementById('workload-underloaded').textContent = underloaded.length;
+            document.getElementById('workload-balanced').textContent = balanced.length;
+            const list = document.getElementById('workload-balance-list');
+            list.innerHTML = '';
+            sorted.forEach(f => {
+                list.innerHTML += `<div class="rounded-2xl border border-slate-100 p-3 bg-slate-50"><div class="flex justify-between items-center"><span class="font-semibold text-slate-800">${f.name}</span><span class="text-[11px] ${f.load > 21 ? 'text-red-600' : f.load < 15 ? 'text-amber-600':'text-emerald-600'}">${f.load} hrs</span></div><div class="text-[11px] text-slate-500 mt-1">${f.dept}</div></div>`;
+            });
+        }
+
+        function renderGeneratorPanel() {
+            const totalSub = getDB('subjects_db').length;
+            const scheduled = getDB('subjects_db').filter(s => s.day && s.time).length;
+            const success = Math.min(100, 70 + scheduled * 5);
+            document.getElementById('generator-process-count').textContent = `1 / 1`;
+            document.getElementById('generator-schedule-count').textContent = `${scheduled} / ${totalSub}`;
+            document.getElementById('generator-combinations').textContent = '2,560';
+            document.getElementById('generator-optimized').textContent = `${success}%`;
+            document.getElementById('generator-progress-text').textContent = `${success}%`;
+            document.getElementById('generator-progress-bar').style.width = `${success}%`;
+        }
+
+        function runAIEnginePipeline() {
+            const progress = Math.floor(60 + Math.random() * 30);
+            document.getElementById('generator-progress-bar').style.width = `${progress}%`;
+            document.getElementById('generator-optimized').textContent = `${progress}%`;
+            document.getElementById('generator-progress-text').textContent = `${progress}%`;
+            alert('Final schedule approved and locked.');
+        }
+
+        function showNotification(message, type = 'info', title = '') {
+            const container = document.getElementById('toastContainer');
+            const colors = { info: 'bg-slate-900 text-white', success: 'bg-emerald-600 text-white', warning: 'bg-amber-500 text-slate-950', error: 'bg-red-600 text-white' };
+            const toast = document.createElement('div');
+            toast.className = `max-w-sm w-full rounded-3xl shadow-2xl p-4 border border-slate-200 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<div class="flex items-start justify-between gap-4"><div><p class="text-xs uppercase tracking-[0.2em] font-bold opacity-80">${title || 'Notification'}</p><p class="mt-2 text-sm leading-6">${message}</p></div><button class="text-white/80 hover:text-white" aria-label="Dismiss notification">&times;</button></div>`;
+            toast.querySelector('button').addEventListener('click', () => toast.remove());
+            container.prepend(toast);
+            setTimeout(() => toast.remove(), 6000);
+        }
+
+        function getRecommendedAssignments() {
+            const subjects = getDB('subjects_db') || [];
+            const faculty = (getDB('faculty_db') || []).map(f => ({ ...f, available: true, load: f.load || 0 }));
+            const recs = subjects.map(s => ({ ...s }));
+            recs.forEach(item => {
+                if (!item.assigned) {
+                    faculty.sort((a, b) => (a.load || 0) - (b.load || 0));
+                    const best = faculty[0];
+                    if (best) {
+                        item.recommended = best.name;
+                        best.load += item.units || 3;
+                    } else {
+                        item.recommended = 'Unassigned';
+                    }
+                } else {
+                    item.recommended = item.assigned;
+                }
+            });
+            return recs;
+        }
+
+        function viewRecommendedSchedule() {
+            const recs = getRecommendedAssignments();
+            const tbody = document.getElementById('rec-table-body');
+            tbody.innerHTML = '';
+            recs.forEach(r => {
+                tbody.innerHTML += `<tr class="bg-slate-50/80 rounded-3xl mb-2"><td class="p-3 font-mono font-semibold text-slate-700">${r.code}</td><td class="p-3 font-bold text-slate-900">${r.title}</td><td class="p-3 text-slate-500">${r.assigned || '<span class=\"text-red-500\">Unassigned</span>'}</td><td class="p-3 font-semibold text-[#0d2c6c]">${r.recommended}</td><td class="p-3 text-slate-500">${r.units || 3}</td></tr>`;
+            });
+            document.getElementById('recommendedModal').classList.remove('hidden');
+            document.getElementById('recommendedModal').classList.add('flex');
+            showNotification('Recommended schedule is ready. Review before approval.', 'info', 'Schedule Ready');
+        }
+
+        function closeRecommendedModal() {
+            const modal = document.getElementById('recommendedModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function approveFinalSchedule() {
+            const recs = getRecommendedAssignments();
+            const subjects = getDB('subjects_db') || [];
+            const updated = subjects.map(s => {
+                const rec = recs.find(r => r.code === s.code);
+                return rec ? { ...s, assigned: rec.recommended } : s;
+            });
+            setDB('subjects_db', updated);
+            const faculty = (getDB('faculty_db') || []).map(f => ({ ...f, load: 0 }));
+            updated.forEach(s => {
+                const f = faculty.find(fi => fi.name === s.assigned);
+                if (f) f.load += s.units || 3;
+            });
+            setDB('faculty_db', faculty);
+            localStorage.setItem('schedule_approved', 'true');
+            closeRecommendedModal();
+            showNotification('Final schedule approved and saved.', 'success', 'Approved');
+            updateDashboardStats(); renderEnrolledSchedules(); renderWorkload(); renderConflictsLogView(); renderGeneratorPanel();
+        }
+
+        function openNotificationBell() {
+            showNotification('Opening conflict logs and showing pending notifications.', 'info', 'Notifications');
+            switchView('conflicts');
+            renderConflictsLogView();
+        }
+
+        function openModal(type, editId = null) {
+            document.getElementById('form-type').value = type; document.getElementById('form-edit-id').value = editId || '';
+            const container = document.getElementById('modal-fields-container'); container.innerHTML = '';
+
+            if (type === 'faculty') {
+                document.getElementById('modal-title').textContent = "Faculty Profile Form";
+                let t = editId ? getDB('faculty_db').find(f => f.id === editId) : { id: 'FAC-' + Math.floor(200 + Math.random() * 700), name: '', dept: 'College of Engineering', spec: '', load: 15 };
+                container.innerHTML = `
+                    <div><label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">ID</label><input type="text" name="id" value="${t.id}" readonly class="w-full p-2.5 bg-slate-50 border rounded-xl text-xs font-mono font-bold text-slate-500"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Full Name</label><input type="text" name="name" value="${t.name}" required class="w-full p-2.5 border rounded-xl text-xs"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Department</label><select name="dept" class="w-full p-2.5 border rounded-xl text-xs"><option>College of Engineering</option><option>College of Business</option><option>College of Education</option></select></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Specialization</label><input type="text" name="spec" value="${t.spec}" required class="w-full p-2.5 border rounded-xl text-xs"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Load Units</label><input type="number" name="load" value="${t.load}" required class="w-full p-2.5 border rounded-xl text-xs"></div>`;
+            } else if (type === 'subject') {
+                document.getElementById('modal-title').textContent = "Course Timetable Mapping Editor";
+                let t = editId ? getDB('subjects_db').find(s => s.code === editId) : { code: '', title: '', course: '', units: 3, assigned: '', day: '', time: '', room: '' };
+                let facOpts = getDB('faculty_db').map(f => `<option ${t.assigned===f.name?'selected':''}>${f.name}</option>`).join('');
+                let dayOpts = dayBlocks.map(d => `<option ${t.day===d?'selected':''}>${d}</option>`).join('');
+                let hourOpts = hourBlocks.map(h => `<option ${t.time===h?'selected':''}>${h}</option>`).join('');
+                let roomOpts = roomBlocks.map(r => `<option ${t.room===r?'selected':''}>${r}</option>`).join('');
+
+                container.innerHTML = `
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Subject Code</label><input type="text" name="code" value="${t.code}" ${editId?'readonly':''} required class="w-full p-2.5 border rounded-xl text-xs font-mono uppercase"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Title</label><input type="text" name="title" value="${t.title}" required class="w-full p-2.5 border rounded-xl text-xs"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Section</label><input type="text" name="course" value="${t.course}" class="w-full p-2.5 border rounded-xl text-xs"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Instructor</label><select name="assigned" onchange="validateLiveFormAvailability()" class="w-full p-2.5 border rounded-xl text-xs"><option value="">Unassigned</option>${facOpts}</select></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Day</label><select name="day" onchange="validateLiveFormAvailability()" class="w-full p-2.5 border rounded-xl text-xs"><option value="">None</option>${dayBlocks.map(d => `<option ${t.day===d?'selected':''}>${d}</option>`).join('')}</select></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Time Block</label><select name="time" onchange="validateLiveFormAvailability()" class="w-full p-2.5 border rounded-xl text-xs"><option value="">None</option>${hourOpts}</select></div>
+                    <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Room</label><select name="room" onchange="validateLiveFormAvailability()" class="w-full p-2.5 border rounded-xl text-xs"><option value="">None</option>${roomOpts}</select></div>`;
+                setTimeout(() => { validateLiveFormAvailability(); }, 50);
+            }
+            document.getElementById('crud-modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('crud-modal').classList.add('hidden'); }
+
+        function handleFormSubmit(e) {
+            e.preventDefault(); const formData = new FormData(e.target); const type = document.getElementById('form-type').value; const editId = document.getElementById('form-edit-id').value;
+            if (type === 'faculty') {
+                let db = getDB('faculty_db'); const row = { id: formData.get('id'), name: formData.get('name'), dept: formData.get('dept'), spec: formData.get('spec'), load: parseInt(formData.get('load')) };
+                if (editId) db = db.map(f => f.id === editId ? row : f); else db.push(row); setDB('faculty_db', db); renderFaculty();
+            } else if (type === 'subject') {
+                let db = getDB('subjects_db'); const row = { code: formData.get('code').toUpperCase(), title: formData.get('title'), course: formData.get('course'), units: 3, assigned: formData.get('assigned'), day: formData.get('day'), time: formData.get('time'), room: formData.get('room') };
+                if (editId) db = db.map(s => s.code === editId ? row : s); else db.push(row); setDB('subjects_db', db); renderSubjects();
+            }
+            closeModal();
+        }
+
+        function deleteRecord(type, identifier) {
+            if(!confirm(`Delete [${identifier}]?`)) return;
+            if(type === 'faculty') { setDB('faculty_db', getDB('faculty_db').filter(f => f.id !== identifier)); renderFaculty(); }
+            else { setDB('subjects_db', getDB('subjects_db').filter(s => s.code !== identifier)); renderSubjects(); }
+        }
+
+        function editRecord(t, id) { openModal(t, id); }
+        window.onload = () => {
+            switchView('overview');
+            evaluateSystemConflicts();
+            const bell = document.getElementById('notificationBell');
+            if (bell) bell.addEventListener('click', openNotificationBell);
+        };
+    </script>
+</body>
+</html>

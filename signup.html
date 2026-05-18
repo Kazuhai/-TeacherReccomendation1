@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>National University - Faculty Registration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .nu-bg-gradient { background: linear-gradient(135deg, #0d2c6c 0%, #06163a 100%); }
+        /* Animated gradient and slow background pan */
+        .nu-bg-gradient { background-size: 300% 300%; animation: gradientShift 14s ease infinite; }
+        @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .bg-move { background-size: 160% 160%; background-position: 50% 50%; animation: panBg 28s linear infinite; }
+        @keyframes panBg { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-enter { animation: fadeUp 560ms cubic-bezier(.2,.9,.3,1) both; }
+        /* OTP modal */
+        .otp-overlay { background: rgba(0,0,0,0.56); backdrop-filter: blur(2px); z-index: 9999; }
+        .otp-box { animation: fadeUp 360ms ease both; z-index: 10000; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] min-h-screen flex flex-col md:flex-row overflow-x-hidden">
+    <div class="nu-bg-gradient md:w-[55%] lg:w-[58%] p-8 md:p-12 lg:p-20 text-white flex flex-col justify-between relative min-h-[50vh] md:min-h-screen">
+        <div class="absolute inset-0 opacity-20 bg-[url('nu1.webp')] bg-cover bg-center mix-blend-overlay pointer-events-none bg-move"></div>
+        <div class="flex items-center space-x-4 z-20">
+            <img src="img1.png" alt="NU Logo" class="w-16 h-16 object-contain drop-shadow-md">
+            <div>
+                <h2 class="font-black text-lg tracking-wider leading-none">NATIONAL</h2>
+                <h2 class="font-light text-xs tracking-[0.25em] leading-tight text-slate-300">UNIVERSITY-MANILA</h2>
+            </div>
+        </div>
+        <div class="my-auto py-12 md:py-0 max-w-2xl z-20">
+            <span class="text-[#f1b82d] font-bold text-lg md:text-xl tracking-wide block mb-2 uppercase">AI-Based</span>
+            <h1 class="text-3xl md:text-4xl lg:text-5xl font-black tracking-tight leading-[1.2] mb-5">Teaching Schedule<br>Recommendation System<br><span class="text-[#f1b82d]">for Faculty</span></h1>
+        </div>
+        <div class="border-t border-slate-700/50 pt-4 z-20 text-xs text-slate-400">© 2026 National University - Manila. All rights reserved.</div>
+    </div>
+    <div id="signupPanel" class="md:w-[45%] lg:w-[42%] bg-white flex flex-col justify-center items-center p-8 md:p-12 lg:p-16 relative z-20 min-h-[50vh] md:min-h-screen opacity-0">
+        <div class="w-full max-w-lg px-2 lg:px-6">
+            <div class="flex flex-col items-center mb-8">
+                <div class="w-20 h-20 bg-blue-50 border border-blue-100 rounded-full flex items-center justify-center shadow-inner mb-4"><i class="fa-solid fa-user-plus text-3xl text-[#0d2c6c]"></i></div>
+                <h3 class="text-3xl font-extrabold text-slate-800 tracking-tight">Create Account</h3>
+            </div>
+            <form class="space-y-5" id="signupForm">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-widest mb-2">Full Name</label>
+                    <input type="text" id="regName" required placeholder="Enter your full name" class="w-full px-4 py-3.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d2c6c]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-widest mb-2">Email (Gmail)</label>
+                    <input type="email" id="regEmail" required placeholder="you@gmail.com" class="w-full px-4 py-3.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d2c6c]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-widest mb-2">Username</label>
+                    <input type="text" id="regUsername" required placeholder="Choose a username" class="w-full px-4 py-3.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d2c6c]">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-widest mb-2">Password</label>
+                    <input type="password" id="regPassword" required placeholder="Create password" class="w-full px-4 py-3.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d2c6c]">
+                </div>
+                <button type="submit" class="w-full py-4 bg-[#0d2c6c] text-white font-bold rounded-xl shadow-xl hover:bg-[#091f4d] transition-all">Sign Up</button>
+            </form>
+            <p class="text-sm text-center text-slate-500 mt-6">Already have an account? <a href="login.html" class="text-blue-600 font-bold hover:underline">Sign In</a></p>
+            <p class="text-xs text-center text-slate-400 mt-4">Learn more: <a href="about.html" class="text-blue-600 font-semibold hover:underline">About Us</a></p>
+        </div>
+    </div>
+
+    <!-- OTP Overlay (Enhanced for Mobile) -->
+    <div id="otpOverlay" class="hidden fixed inset-0 items-center justify-center otp-overlay z-50 px-4">
+        <div class="otp-box bg-white rounded-2xl p-6 md:p-8 w-full max-w-md mx-auto shadow-2xl" style="position:relative; z-index:10001;">
+            <button id="closeOtpX" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-xl"><i class="fa-solid fa-xmark"></i></button>
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-blue-50 border border-blue-200 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fa-solid fa-shield-halved text-2xl text-[#0d2c6c]"></i></div>
+                <h4 class="text-xl md:text-2xl font-bold text-slate-800">Verify Your Email</h4>
+            </div>
+            <p class="text-sm text-slate-600 text-center mb-4">We've sent a verification code to your email.</p>
+            <div id="demoCode" class="mb-4 text-xs md:text-sm font-mono text-slate-700 bg-slate-50 p-3 rounded border border-slate-200"></div>
+            <input id="otpInput" type="text" maxlength="6" placeholder="000000" class="w-full px-4 py-3 border border-slate-200 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-[#0d2c6c] text-center font-mono text-lg font-bold">
+            <div class="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3 justify-end">
+                <button id="cancelOtp" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Cancel</button>
+                <button id="confirmOtp" class="px-5 py-2.5 rounded-xl bg-[#0d2c6c] hover:bg-[#091f4d] text-white font-semibold">Verify Code</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const panel = document.getElementById('signupPanel');
+            setTimeout(() => { panel.classList.remove('opacity-0'); panel.classList.add('animate-enter'); }, 120);
+
+            const form = document.getElementById('signupForm');
+            const overlay = document.getElementById('otpOverlay');
+            const demoCode = document.getElementById('demoCode');
+            let currentOtp = null;
+            let pendingEmail = null;
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const email = document.getElementById('regEmail').value.trim();
+                if (!email) { alert('Please enter your Gmail address.'); return; }
+                if (!email.toLowerCase().endsWith('@gmail.com')) { alert('Please use a Gmail address (example@gmail.com).'); return; }
+                // generate OTP (demo) and show overlay
+                currentOtp = (Math.floor(100000 + Math.random()*900000)).toString();
+                pendingEmail = email;
+                demoCode.textContent = 'Demo OTP sent to ' + email + ' — code: ' + currentOtp;
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+                document.getElementById('otpInput').value = '';
+                document.getElementById('otpInput').focus();
+            });
+
+            document.getElementById('cancelOtp').addEventListener('click', function() {
+                pendingEmail = null;
+                currentOtp = null;
+                overlay.classList.add('hidden'); overlay.classList.remove('flex');
+            });
+
+            document.getElementById('closeOtpX').addEventListener('click', function() {
+                pendingEmail = null;
+                currentOtp = null;
+                overlay.classList.add('hidden'); overlay.classList.remove('flex');
+            });
+
+            document.getElementById('confirmOtp').addEventListener('click', function() {
+                const entered = document.getElementById('otpInput').value.trim();
+                if (!entered) { alert('Enter the OTP code'); return; }
+                if (entered === currentOtp) {
+                    localStorage.setItem('faculty_user', document.getElementById('regUsername').value.trim());
+                    localStorage.setItem('faculty_pass', document.getElementById('regPassword').value);
+                    localStorage.setItem('faculty_name', document.getElementById('regName').value);
+                    if (pendingEmail) localStorage.setItem('faculty_email', pendingEmail);
+                    pendingEmail = null; currentOtp = null;
+                    overlay.classList.add('hidden'); overlay.classList.remove('flex');
+                    alert('Account successfully created!');
+                    window.location.href = 'login.html';
+                } else {
+                    alert('Incorrect OTP. Please try again.');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

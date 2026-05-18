@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - NU Faculty Scheduler</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-[#f3f4f6] min-h-screen flex items-center justify-center p-6">
+    <div class="max-w-3xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="bg-[#0d2c6c] p-10 text-white text-center">
+            <h1 class="text-3xl font-extrabold tracking-tight">About NU Faculty Scheduler</h1>
+            <p class="mt-3 text-sm text-slate-200 max-w-2xl mx-auto">A lightweight static web app for managing faculty schedules, class conflicts, and AI-based timetable recommendations.</p>
+        </div>
+        <div class="p-8 space-y-6">
+            <p class="text-slate-700 leading-7">This project is built as a static HTML/CSS/JavaScript dashboard. When deployed on Vercel from GitHub, the site needs an <code class="bg-slate-100 px-2 py-1 rounded">index.html</code> entry point at the root so the deployment can serve the app correctly.</p>
+            <p class="text-slate-700 leading-7">The current repo already includes:</p>
+            <ul class="list-disc list-inside text-slate-700 space-y-2">
+                <li><strong>login.html</strong> — main login screen</li>
+                <li><strong>signup.html</strong> — registration page</li>
+                <li><strong>dashboard.html</strong> — admin dashboard</li>
+                <li><strong>index.html</strong> — root redirect to the login page</li>
+            </ul>
+            <p class="text-slate-700 leading-7">If you push this repo to GitHub and connect it to Vercel, the app should deploy successfully as a static site.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <a href="login.html" class="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-[#0d2c6c] text-white font-semibold hover:bg-blue-950 transition">Go to Login</a>
+                <a href="signup.html" class="inline-flex items-center justify-center px-6 py-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 transition">Go to Signup</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
